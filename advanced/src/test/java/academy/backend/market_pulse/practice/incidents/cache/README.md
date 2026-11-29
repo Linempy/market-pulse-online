@@ -15,7 +15,7 @@
 Из корня репозитория запустите проверки на JDK 25.
 
 ```bash
-mvn -pl advanced -Dtest=QuoteCacheCheck test
+mvn -f advanced/pom.xml -Dtest=QuoteCacheCheck test
 ```
 
 В проверке `delayedResponseDoesNotRollBackTheCard` ответ таймеру удерживается, пока кэш принимает ревизию 48. Затем тест передаёт задержанный ответ и заново читает карточку. Поставщик смоделирован через `CompletableFuture`, поэтому порядок событий повторяется при каждом запуске. [QuoteCacheCheck.java](QuoteCacheCheck.java)

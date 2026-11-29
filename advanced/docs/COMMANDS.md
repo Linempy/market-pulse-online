@@ -418,10 +418,10 @@ java -XX:ActiveProcessorCount=4 -cp advanced/target/classes "$demo.VirtualThread
 
 ```bash
 mvn -pl advanced -Dtest=PortfolioEngineTest,PortfolioHttpTest,PortfolioValueCommandTest,OneCarrierTest test
-# Самопроверка одной учебной карточки. До исправления заготовки тест показывает дефект.
-mvn -pl advanced -Dtest=ViewCounterCheck test
-# Воспроизвести инцидент с зависшей выгрузкой CSV.
-mvn -pl advanced -Dtest=PortfolioExportCheck test
+# Проверить реализацию загрузчика котировок.
+mvn -f advanced/pom.xml -Dtest=QuoteBatchLoaderCheck test
+# Воспроизвести зависание при закрытии подписки.
+mvn -f advanced/pom.xml -Dtest=QuoteSubscriptionCheck test
 ```
 
-[План семинара](materials/seminar12/План%20семинара.md), [точки останова и дамп потоков](materials/seminar12/Демо%20—%20виртуальные%20потоки.md), [четыре фичи и два инцидента](materials/seminar12/Обзор%20практики.md).
+[План семинара](materials/seminar12/План%20семинара.md), [точки останова и дамп потоков](materials/seminar12/Демо%20—%20виртуальные%20потоки.md), [загрузчик котировок и три инцидента](materials/seminar12/Обзор%20практики.md).
