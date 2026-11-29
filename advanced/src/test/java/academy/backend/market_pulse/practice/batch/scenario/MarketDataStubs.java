@@ -20,8 +20,8 @@ import java.util.Random;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 
 final class MarketDataStubs {
-    private static final int MIN_PRICE_KOPECKS = 10_000;
-    private static final int MAX_PRICE_KOPECKS_EXCLUSIVE = 50_000;
+    private static final BigDecimal MIN_PRICE_RUBLES = new BigDecimal("100.00");
+    private static final BigDecimal MAX_PRICE_RUBLES_EXCLUSIVE = new BigDecimal("500.00");
     private static final int NAME_FAILURE_PERCENT = 20;
     private static final int PRICE_FAILURE_PERCENT = 25;
     private static final int SLOW_RESPONSE_PERCENT = 5;
@@ -69,9 +69,11 @@ final class MarketDataStubs {
     }
 
     private Price nextPrice() {
-        int kopecks = random.nextInt(MIN_PRICE_KOPECKS, MAX_PRICE_KOPECKS_EXCLUSIVE);
+        int sample = random.nextInt(MIN_PRICE_RUBLES.movePointRight(2).intValueExact(),
+                MAX_PRICE_RUBLES_EXCLUSIVE.movePointRight(2).intValueExact());
+        BigDecimal priceRubles = BigDecimal.valueOf(sample, 2);
         var timestamp = SESSION_START.plusSeconds(random.nextLong(Duration.ofHours(1).toSeconds()));
-        return new Price(BigDecimal.valueOf(kopecks, 2), timestamp);
+        return new Price(priceRubles, timestamp);
     }
 
     private boolean registerResponse(String path, ObjectNode body, int failurePercent) {

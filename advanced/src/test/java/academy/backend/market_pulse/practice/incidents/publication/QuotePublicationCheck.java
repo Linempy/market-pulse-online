@@ -3,8 +3,9 @@ package academy.backend.market_pulse.practice.incidents.publication;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.time.Duration;
-import java.util.OptionalInt;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -17,29 +18,31 @@ class QuotePublicationCheck {
     @DisplayName("До получения цены карточка показывает загрузку, затем показывает 315,50 ₽")
     void showsThePriceWhenItIsReady() throws InterruptedException {
         var card = new QuotePublication();
+        var expectedPrice = new BigDecimal("315.50");
         var decodingStarted = new CompletableFuture<Void>();
-        var decodedKopecks = new CompletableFuture<Integer>();
+        var decodedPrice = new CompletableFuture<BigDecimal>();
         Thread publisher = Thread.startVirtualThread(() -> card.publish(() -> {
             decodingStarted.complete(null);
-            return decodedKopecks.orTimeout(3, SECONDS).join();
+            return decodedPrice.orTimeout(3, SECONDS).join();
         }));
 
         try {
             decodingStarted.orTimeout(2, SECONDS).join();
-            assertEquals(OptionalInt.empty(), card.currentPriceInKopecks());
+            assertEquals(Optional.empty(), card.currentPriceRubles());
         } finally {
-            decodedKopecks.complete(31_550);
+            decodedPrice.complete(expectedPrice);
             assertTrue(publisher.join(Duration.ofSeconds(2)));
         }
 
-        assertEquals(OptionalInt.of(31_550), card.currentPriceInKopecks());
+        assertEquals(Optional.of(expectedPrice), card.currentPriceRubles());
     }
 
     @Test
-    @DisplayName("Если биржа прислала ноль копеек, на карточке виден ноль")
+    @DisplayName("Если биржа прислала ноль рублей, на карточке виден ноль")
     void zeroIsARealPrice() {
         var card = new QuotePublication();
-        card.publish(() -> 0);
-        assertEquals(OptionalInt.of(0), card.currentPriceInKopecks());
+        var zeroRubles = new BigDecimal("0.00");
+        card.publish(() -> zeroRubles);
+        assertEquals(Optional.of(zeroRubles), card.currentPriceRubles());
     }
 }
