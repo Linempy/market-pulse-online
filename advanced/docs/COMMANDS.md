@@ -377,3 +377,51 @@ java -cp <classpath> academy.backend.market_pulse.demo.concurrency.ForkJoinQuote
 [шпаргалке семинара 11](materials/seminar11/Порядок%20показа%20кода.md),
 а этапы самостоятельного рефакторинга подписок — в [практике](materials/seminar11/Практика.md).
 Сохранённые результаты сравнения Map находятся в [отчёте JMH](materials/seminar11/JMH%20—%20результаты.md).
+
+
+## Семинар 12: оценка портфеля
+
+Команды выполняются из корня проекта на JDK 25. Для CLI загрузите в локальный MockServer данные портфелей. Команда `up` использует конфигурацию из этой ветки. Если контейнер уже работает с материалами другого семинара, перечитать файл можно командой `docker compose -f docker/mockserver/docker-compose.yml restart`.
+
+```bash
+docker compose -f docker/mockserver/docker-compose.yml up -d
+export MARKET_PULSE_PORTFOLIO_URL=http://127.0.0.1:1080
+mvn -pl advanced -am compile
+mvn -pl advanced dependency:build-classpath -DincludeScope=runtime -Dmdep.outputFile=target/runtime-classpath.txt
+portfolio_cp="advanced/target/classes:$(cat advanced/target/runtime-classpath.txt)"
+```
+
+В IDE откройте `academy.backend.market_pulse.Main`, укажите ту же переменную окружения и передайте аргументы начиная с `portfolio-value`. Без переменной приложение использует порт 1081.
+
+```bash
+java -cp "$portfolio_cp" academy.backend.market_pulse.Main portfolio-value P1 P2 --engine FUTURE --quote-limit 1 --trace
+java -cp "$portfolio_cp" academy.backend.market_pulse.Main portfolio-value P1 P2 --engine CF --quote-limit 1 --trace
+java -cp "$portfolio_cp" academy.backend.market_pulse.Main portfolio-value P1 P2 --engine VT --quote-limit 1 --trace
+java -cp "$portfolio_cp" academy.backend.market_pulse.Main portfolio-value FAIL-QUOTES FAIL-FX FAIL-BOTH P2 --engine CF --trace
+```
+
+P1 и P2 стоят по 2100 RUB. Порядок событий в `--trace` может меняться, готовые результаты идут в порядке ввода. У портфелей `FAIL-QUOTES`, `FAIL-FX` и `FAIL-BOTH` соответствующие сервисы отвечают HTTP 500. В том же запуске P2 успешно оценивается. Квота ограничивает одновременные запросы котировок во всех трёх режимах. По умолчанию используются VT, рубли и два разрешения.
+
+### Демонстрации из IDE или терминала
+
+Для запуска демо достаточно компиляции `advanced` и JDK 25. Обе сетевые демонстрации сами поднимают HTTP-сервер на свободном порту.
+
+```bash
+demo=academy.backend.market_pulse.demo.concurrency
+java -cp advanced/target/classes "$demo.CallableCallbackDemo"
+java -cp advanced/target/classes "$demo.PortfolioExceptionsDemo"
+java -Djdk.virtualThreadScheduler.parallelism=1 -Djdk.virtualThreadScheduler.maxPoolSize=1 -cp advanced/target/classes "$demo.OneCarrierNetworkDemo"
+java -XX:ActiveProcessorCount=4 -cp advanced/target/classes "$demo.VirtualThreadThroughputDemo"
+```
+
+В `CallableCallbackDemo` проследите два вложенных callback. Первый ставит `processQuotes` в очередь того же executor, второй выводит `900 RUB` после обработки котировок. В `PortfolioExceptionsDemo` сравните три обработчика исключений. В `OneCarrierNetworkDemo` оставьте ответы закрытыми до появления обоих запросов. В `VirtualThreadThroughputDemo` сравните задачи в секунду на вычислениях и на HTTP.
+
+```bash
+mvn -pl advanced -Dtest=PortfolioEngineTest,PortfolioHttpTest,PortfolioValueCommandTest,OneCarrierTest test
+# Самопроверка одной учебной карточки. До исправления заготовки тест показывает дефект.
+mvn -pl advanced -Dtest=ViewCounterCheck test
+# Воспроизвести инцидент с зависшей выгрузкой CSV.
+mvn -pl advanced -Dtest=PortfolioExportCheck test
+```
+
+[План семинара](materials/seminar12/План%20семинара.md), [точки останова и дамп потоков](materials/seminar12/Демо%20—%20виртуальные%20потоки.md), [четыре фичи и два инцидента](materials/seminar12/Обзор%20практики.md).
