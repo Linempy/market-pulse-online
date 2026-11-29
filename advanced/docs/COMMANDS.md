@@ -418,7 +418,7 @@ java -XX:ActiveProcessorCount=4 -cp advanced/target/classes "$demo.VirtualThread
 
 ```bash
 mvn -pl advanced -Dtest=PortfolioEngineTest,PortfolioHttpTest,PortfolioValueCommandTest,OneCarrierTest test
-# Проверить реализацию загрузчика котировок.
+# Проверить сводку по избранному и сравнить время V1 и V2 на одних данных.
 mvn -f advanced/pom.xml -Dtest=QuoteBatchLoaderCheck test
 # Воспроизвести зависание при закрытии подписки.
 mvn -f advanced/pom.xml -Dtest=QuoteSubscriptionCheck test
