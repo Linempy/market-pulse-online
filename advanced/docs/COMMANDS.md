@@ -424,4 +424,4 @@ mvn -f advanced/pom.xml -Dtest=QuoteBatchLoaderCheck test
 mvn -f advanced/pom.xml -Dtest=QuoteSubscriptionCheck test
 ```
 
-[План семинара](materials/seminar12/План%20семинара.md), [точки останова и дамп потоков](materials/seminar12/Демо%20—%20виртуальные%20потоки.md), [загрузчик котировок и три инцидента](materials/seminar12/Обзор%20практики.md).
+[План семинара](materials/seminar12/План%20семинара.md), [точки останова и дамп потоков](materials/seminar12/Демо%20—%20виртуальные%20потоки.md), [Дополнительные задания](materials/seminar12/Дополнительные%20задания.md).
