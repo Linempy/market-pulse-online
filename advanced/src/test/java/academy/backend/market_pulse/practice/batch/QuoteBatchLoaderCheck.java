@@ -14,6 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Избранное пользователя")
 class QuoteBatchLoaderCheck {
+    private static final int DEFAULT_QUOTE_COUNT = 100;
     private static final long SEED = Long.getLong("quotes.seed", ThreadLocalRandom.current().nextLong());
     private static final double MAX_TIME_RATIO = 0.8;
 
@@ -21,13 +22,14 @@ class QuoteBatchLoaderCheck {
     @RepeatedTest(value = 2, name = "{displayName} (запуск {currentRepetition} из {totalRepetitions})")
     void loadsAllQuotesFaster(RepetitionInfo repetition) throws Exception {
         long seed = SEED + repetition.getCurrentRepetition() - 1;
-        System.out.printf("quotes.seed=%d, сценарий=%d%n", SEED, seed);
+        int quoteCount = Integer.parseInt(System.getProperty("quotes.count", String.valueOf(DEFAULT_QUOTE_COUNT)));
 
-        var before = new WatchlistScenario(new QuoteBatchLoaderV1()).run(seed);
+        var before = new WatchlistScenario(new QuoteBatchLoaderV1()).run(quoteCount, seed);
+        assertEquals(quoteCount, before.actual().size());
         assertEquals(before.expected(), before.actual());
         System.out.printf("V1: %d мс%n", before.elapsed().toMillis());
 
-        var after = new WatchlistScenario(new QuoteBatchLoaderV2()).run(seed);
+        var after = new WatchlistScenario(new QuoteBatchLoaderV2()).run(quoteCount, seed);
         assertEquals(before.expected(), after.expected());
         assertEquals(after.expected(), after.actual());
         System.out.printf("V2: %d мс. Выигрыш: %d мс%n",

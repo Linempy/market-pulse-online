@@ -27,11 +27,14 @@ public final class WatchlistScenario {
 
     public record Result(List<QuoteCard> expected, List<QuoteCard> actual, Duration elapsed) {}
 
-    public Result run(long seed) throws InterruptedException, ExecutionException, TimeoutException {
+    public Result run(int quoteCount, long seed) throws InterruptedException, ExecutionException, TimeoutException {
+        if (quoteCount < 1) {
+            throw new IllegalArgumentException("Для замера quotes.count должно быть больше нуля");
+        }
         var server = new WireMockServer(options().bindAddress("127.0.0.1").dynamicPort());
         server.start();
         try (var http = HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).build()) {
-            var expected = new MarketDataStubs(server, seed).registerWatchlist();
+            var expected = new MarketDataStubs(server, seed).registerWatchlist(quoteCount);
             var tickers = expected.stream().map(QuoteCard::ticker).toList();
             var client = new WatchlistClient(Map.of(USER_ID, tickers), URI.create(server.baseUrl()), http);
 

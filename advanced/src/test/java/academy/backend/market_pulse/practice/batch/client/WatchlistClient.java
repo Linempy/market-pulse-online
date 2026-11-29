@@ -19,6 +19,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class WatchlistClient {
+    private static final System.Logger LOG = System.getLogger(WatchlistClient.class.getName());
+
     public static final class Unavailable extends RuntimeException {
         private Unavailable(IOException cause) {
             super("Не удалось прочитать ответ поставщика", cause);
@@ -45,13 +47,17 @@ public final class WatchlistClient {
     }
 
     public String getInstrumentName(String ticker) {
-        return get("/instruments/" + ticker).required("name").asText();
+        var name = get("/instruments/" + ticker).required("name").asText();
+        LOG.log(System.Logger.Level.INFO, "Справочник: {0} ({1})", name, ticker);
+        return name;
     }
 
     public Price getPrice(String ticker, PriceSource source) {
         var data = get("/prices/" + source + "/" + ticker);
         var amount = new BigDecimal(data.required("amount").asText());
         var timestamp = Instant.parse(data.required("timestamp").asText());
+        LOG.log(System.Logger.Level.INFO, "{0}: {1} ₽ по бумаге {2}, обновлено {3}",
+                source, amount.toPlainString(), ticker, timestamp);
         return new Price(amount, timestamp);
     }
 
@@ -60,13 +66,16 @@ public final class WatchlistClient {
         try {
             var response = http.send(request, HttpResponse.BodyHandlers.ofString());
             if (response.statusCode() != HttpURLConnection.HTTP_OK) {
+                LOG.log(System.Logger.Level.WARNING, "Нет данных по {0}: HTTP {1}", path, response.statusCode());
                 throw new Unavailable(response.statusCode());
             }
             return json.readTree(response.body());
         } catch (IOException e) {
+            LOG.log(System.Logger.Level.WARNING, "Не удалось получить данные по {0}: {1}", path, e.getMessage());
             throw new Unavailable(e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
+            LOG.log(System.Logger.Level.WARNING, "Запрос по {0} прерван", path);
             throw new IllegalStateException(e);
         }
     }

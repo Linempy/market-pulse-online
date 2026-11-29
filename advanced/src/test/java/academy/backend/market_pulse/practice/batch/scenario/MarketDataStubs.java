@@ -20,7 +20,6 @@ import java.util.Random;
 import static com.github.tomakehurst.wiremock.client.WireMock.*;
 
 final class MarketDataStubs {
-    private static final int WATCHLIST_SIZE = 100;
     private static final int MIN_PRICE_KOPECKS = 10_000;
     private static final int MAX_PRICE_KOPECKS_EXCLUSIVE = 50_000;
     private static final int NAME_FAILURE_PERCENT = 20;
@@ -38,18 +37,20 @@ final class MarketDataStubs {
         this.random = new Random(seed);
     }
 
-    List<QuoteCard> registerWatchlist() {
+    List<QuoteCard> registerWatchlist(int quoteCount) {
         var tickers = new ArrayList<String>();
-        for (int number = 1; number <= WATCHLIST_SIZE; number++) {
+        for (int number = 1; number <= quoteCount; number++) {
             tickers.add("MP" + number);
         }
         Collections.shuffle(tickers, random);
 
         var cards = new ArrayList<QuoteCard>();
         cards.add(registerInstrument(tickers.getFirst(), 0, 0));
-        cards.add(registerInstrument(tickers.get(1), 100, 100));
-        for (String ticker : tickers.subList(2, tickers.size())) {
-            cards.add(registerInstrument(ticker, NAME_FAILURE_PERCENT, PRICE_FAILURE_PERCENT));
+        if (tickers.size() > 1) {
+            cards.add(registerInstrument(tickers.get(1), 100, 100));
+            for (String ticker : tickers.subList(2, tickers.size())) {
+                cards.add(registerInstrument(ticker, NAME_FAILURE_PERCENT, PRICE_FAILURE_PERCENT));
+            }
         }
         return List.copyOf(cards);
     }
