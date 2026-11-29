@@ -4,7 +4,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
-import java.util.ArrayDeque;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
@@ -19,11 +18,12 @@ class QuoteCacheCheck {
         var latest = new QuoteCache.Quote("T", 48, new BigDecimal("310.40"));
         var older = new QuoteCache.Quote("T", 47, new BigDecimal("311.80"));
         var timerReply = new CompletableFuture<QuoteCache.Quote>();
-        var replies = new ArrayDeque<>(List.of(timerReply, CompletableFuture.completedFuture(latest)));
-        var cache = new QuoteCache(ticker -> replies.remove());
+        var replies = List.of(timerReply, CompletableFuture.completedFuture(latest)).iterator();
+        var cache = new QuoteCache(ticker -> replies.next());
 
         var automaticRefresh = cache.refresh("T");
-        cache.refresh("T").join();
+        var manualRefresh = cache.refresh("T");
+        manualRefresh.join();
         assertEquals(Optional.of(latest), cache.current("T"));
 
         timerReply.complete(older);

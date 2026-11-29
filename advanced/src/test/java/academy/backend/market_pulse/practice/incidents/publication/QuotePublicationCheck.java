@@ -17,21 +17,22 @@ class QuotePublicationCheck {
     @DisplayName("До получения цены карточка показывает загрузку, затем показывает 315,50 ₽")
     void showsThePriceWhenItIsReady() throws InterruptedException {
         var card = new QuotePublication();
-        var decoding = new CompletableFuture<Void>();
-        var price = new CompletableFuture<Integer>();
-        Thread worker = Thread.startVirtualThread(() -> card.publish(() -> {
-            decoding.complete(null);
-            return price.orTimeout(3, SECONDS).join();
+        var decodingStarted = new CompletableFuture<Void>();
+        var decodedKopecks = new CompletableFuture<Integer>();
+        Thread publisher = Thread.startVirtualThread(() -> card.publish(() -> {
+            decodingStarted.complete(null);
+            return decodedKopecks.orTimeout(3, SECONDS).join();
         }));
 
         try {
-            decoding.orTimeout(2, SECONDS).join();
-            assertEquals(OptionalInt.empty(), card.current());
+            decodingStarted.orTimeout(2, SECONDS).join();
+            assertEquals(OptionalInt.empty(), card.currentPriceInKopecks());
         } finally {
-            price.complete(31_550);
+            decodedKopecks.complete(31_550);
+            assertTrue(publisher.join(Duration.ofSeconds(2)));
         }
-        assertTrue(worker.join(Duration.ofSeconds(2)));
-        assertEquals(OptionalInt.of(31_550), card.current());
+
+        assertEquals(OptionalInt.of(31_550), card.currentPriceInKopecks());
     }
 
     @Test
@@ -39,6 +40,6 @@ class QuotePublicationCheck {
     void zeroIsARealPrice() {
         var card = new QuotePublication();
         card.publish(() -> 0);
-        assertEquals(OptionalInt.of(0), card.current());
+        assertEquals(OptionalInt.of(0), card.currentPriceInKopecks());
     }
 }

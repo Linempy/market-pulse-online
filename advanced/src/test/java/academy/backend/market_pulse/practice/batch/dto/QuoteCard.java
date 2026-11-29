@@ -1,16 +1,14 @@
-package academy.backend.market_pulse.practice.batch;
+package academy.backend.market_pulse.practice.batch.dto;
 
 import java.math.BigDecimal;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 
-import academy.backend.market_pulse.practice.batch.WatchlistClient.Price;
+public record QuoteCard(String ticker, Optional<String> name, Optional<PriceStats> prices) {
+    public record PriceStats(BigDecimal min, BigDecimal max, Price latest, BigDecimal median, int sourceCount) {}
 
-record QuoteCard(String ticker, Optional<String> name, Optional<PriceStats> prices) {
-    record PriceStats(BigDecimal min, BigDecimal max, Price latest, BigDecimal median, int sourceCount) {}
-
-    static Optional<PriceStats> summarize(List<Price> observations) {
+    public static Optional<PriceStats> summarize(List<Price> observations) {
         if (observations.isEmpty()) {
             return Optional.empty();
         }

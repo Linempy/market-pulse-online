@@ -10,15 +10,7 @@ final class QuoteSubscription {
     private boolean closed;
 
     private QuoteSubscription(Feed feed) {
-        reader = Thread.ofPlatform().name("quote-feed").unstarted(() -> {
-            try {
-                feed.listen();
-            } catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-            } finally {
-                markClosed();
-            }
-        });
+        reader = Thread.ofPlatform().name("quote-feed").unstarted(() -> readUpdates(feed));
     }
 
     static QuoteSubscription start(Feed feed) {
@@ -32,11 +24,21 @@ final class QuoteSubscription {
         reader.join();
     }
 
-    private synchronized void markClosed() {
-        closed = true;
-    }
-
     synchronized boolean isClosed() {
         return closed;
+    }
+
+    private void readUpdates(Feed feed) {
+        try {
+            feed.listen();
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+        } finally {
+            markClosed();
+        }
+    }
+
+    private synchronized void markClosed() {
+        closed = true;
     }
 }

@@ -4,15 +4,15 @@ import java.util.OptionalInt;
 import java.util.function.IntSupplier;
 
 final class QuotePublication {
-    private int priceInKopecks;
-    private volatile boolean ready;
+    private int kopecks;
+    private volatile boolean priceReceived;
 
     void publish(IntSupplier decodePrice) {
-        ready = true;
-        priceInKopecks = decodePrice.getAsInt();
+        priceReceived = true;
+        kopecks = decodePrice.getAsInt();
     }
 
-    OptionalInt current() {
-        return ready ? OptionalInt.of(priceInKopecks) : OptionalInt.empty();
+    OptionalInt currentPriceInKopecks() {
+        return priceReceived ? OptionalInt.of(kopecks) : OptionalInt.empty();
     }
 }

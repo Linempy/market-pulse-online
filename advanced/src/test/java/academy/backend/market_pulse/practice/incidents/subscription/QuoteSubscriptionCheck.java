@@ -10,7 +10,8 @@ import java.util.concurrent.TimeoutException;
 
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Отписка от котировок")
 class QuoteSubscriptionCheck {
@@ -25,24 +26,34 @@ class QuoteSubscriptionCheck {
                 return subscription.isClosed();
             });
             try {
-                assertTrue(feed.disconnecting.await(2, SECONDS));
+                assertTrue(feed.awaitDisconnectRequest());
                 assertThrows(TimeoutException.class, () -> closed.get(100, MILLISECONDS));
-                feed.disconnected.complete(null);
+                feed.finishDisconnect();
                 assertTrue(closed.get(2, SECONDS));
             } finally {
-                feed.disconnected.complete(null);
+                feed.finishDisconnect();
                 closed.cancel(true);
             }
         }
     }
 
     private static final class LiveFeed implements QuoteSubscription.Feed {
-        final CountDownLatch disconnecting = new CountDownLatch(1);
-        final CompletableFuture<Void> disconnected = new CompletableFuture<>();
+        private final CountDownLatch nextQuote = new CountDownLatch(1);
+        private final CountDownLatch disconnecting = new CountDownLatch(1);
+        private final CompletableFuture<Void> disconnected = new CompletableFuture<>();
 
+        private boolean awaitDisconnectRequest() throws InterruptedException {
+            return disconnecting.await(2, SECONDS);
+        }
+
+        private void finishDisconnect() {
+            disconnected.complete(null);
+        }
+
+        @Override
         public void listen() throws InterruptedException {
             try {
-                new CountDownLatch(1).await();
+                nextQuote.await();
             } finally {
                 disconnecting.countDown();
                 disconnected.orTimeout(4, SECONDS).join();

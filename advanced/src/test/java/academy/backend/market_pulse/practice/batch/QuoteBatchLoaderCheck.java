@@ -1,31 +1,38 @@
 package academy.backend.market_pulse.practice.batch;
 
+import academy.backend.market_pulse.practice.batch.loader.QuoteBatchLoaderV1;
+import academy.backend.market_pulse.practice.batch.loader.QuoteBatchLoaderV2;
+import academy.backend.market_pulse.practice.batch.scenario.WatchlistScenario;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.RepeatedTest;
 import org.junit.jupiter.api.RepetitionInfo;
 
 import java.util.concurrent.ThreadLocalRandom;
 
-import static java.util.concurrent.TimeUnit.NANOSECONDS;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 @DisplayName("Избранное пользователя")
 class QuoteBatchLoaderCheck {
     private static final long SEED = Long.getLong("quotes.seed", ThreadLocalRandom.current().nextLong());
+    private static final double MAX_TIME_RATIO = 0.8;
 
-    @DisplayName("Все сто бумаг остаются на экране при сбоях поставщиков, а избранное открывается быстрее")
+    @DisplayName("Пользователь получает информацию обо всех котировках быстрее")
     @RepeatedTest(value = 2, name = "{displayName} (пример {currentRepetition} из {totalRepetitions})")
-    void opensAllCardsFaster(RepetitionInfo repetition) {
+    void loadsAllQuotesFaster(RepetitionInfo repetition) throws Exception {
         long seed = SEED + repetition.getCurrentRepetition() - 1;
         System.out.printf("quotes.seed=%d, сценарий=%d%n", SEED, seed);
-        try (var screen = new WatchlistScenario(seed)) {
-            var before = screen.openWithV1();
-            var after = screen.openWithV2();
-            assertEquals(screen.expectedCards(), before.cards());
-            assertEquals(screen.expectedCards(), after.cards());
-            System.out.printf("100 бумаг: V1 %d мс, V2 %d мс%n",
-                    NANOSECONDS.toMillis(before.nanos()), NANOSECONDS.toMillis(after.nanos()));
-            assertTrue(after.nanos() <= before.nanos() * 0.8, "Избранное должно открываться хотя бы на 20% быстрее");
-        }
+
+        var before = new WatchlistScenario(new QuoteBatchLoaderV1()).run(seed);
+        assertEquals(before.expected(), before.actual());
+        System.out.printf("V1: %d мс%n", before.elapsed().toMillis());
+
+        var after = new WatchlistScenario(new QuoteBatchLoaderV2()).run(seed);
+        assertEquals(before.expected(), after.expected());
+        assertEquals(after.expected(), after.actual());
+        System.out.printf("V2: %d мс. Выигрыш: %d мс%n",
+                after.elapsed().toMillis(), before.elapsed().minus(after.elapsed()).toMillis());
+        assertTrue(after.elapsed().toNanos() <= before.elapsed().toNanos() * MAX_TIME_RATIO,
+                "Избранное должно открываться хотя бы на 20% быстрее");
     }
 }
