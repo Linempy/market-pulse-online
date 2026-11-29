@@ -18,7 +18,7 @@ class QuoteBatchLoaderCheck {
     private static final double MAX_TIME_RATIO = 0.8;
 
     @DisplayName("Пользователь получает информацию обо всех котировках быстрее")
-    @RepeatedTest(value = 2, name = "{displayName} (пример {currentRepetition} из {totalRepetitions})")
+    @RepeatedTest(value = 2, name = "{displayName} (запуск {currentRepetition} из {totalRepetitions})")
     void loadsAllQuotesFaster(RepetitionInfo repetition) throws Exception {
         long seed = SEED + repetition.getCurrentRepetition() - 1;
         System.out.printf("quotes.seed=%d, сценарий=%d%n", SEED, seed);
