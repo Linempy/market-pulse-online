@@ -1,6 +1,5 @@
 package academy.backend.market_pulse.practice.incidents.subscription;
 
-/** Подписка читает обновления в фоне. После закрытия поток чтения должен завершиться. */
 final class QuoteSubscription {
     @FunctionalInterface
     interface Feed {

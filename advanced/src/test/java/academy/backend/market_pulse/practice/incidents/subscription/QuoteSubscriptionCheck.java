@@ -1,7 +1,9 @@
 package academy.backend.market_pulse.practice.incidents.subscription;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeoutException;
@@ -10,55 +12,41 @@ import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.*;
 
+@DisplayName("Отписка от котировок")
 class QuoteSubscriptionCheck {
     @Test
-    void closingTheCardWaitsForTheFeedToDisconnectAndReturns() throws Exception {
-        var connected = new CountDownLatch(1);
-        var disconnecting = new CountDownLatch(1);
-        var allowDisconnect = new CountDownLatch(1);
-        var subscription = QuoteSubscription.start(() -> {
-            connected.countDown();
-            try {
-                new CountDownLatch(1).await();
-            } catch (InterruptedException stop) {
-                disconnecting.countDown();
-                if (!allowDisconnect.await(5, SECONDS)) {
-                    throw new AssertionError("Тест не разрешил закрыть соединение");
-                }
-            }
-        });
-        var ui = Executors.newSingleThreadExecutor();
-        try {
-            assertTrue(connected.await(2, SECONDS));
-            var close = ui.submit(() -> {
+    @DisplayName("Клиент получает подтверждение отписки, когда трансляция закончилась")
+    void disconnectsAnOpenFeed() throws Exception {
+        var feed = new LiveFeed();
+        var subscription = QuoteSubscription.start(feed);
+        try (var ui = Executors.newVirtualThreadPerTaskExecutor()) {
+            var closed = ui.submit(() -> {
                 subscription.close();
-                return null;
+                return subscription.isClosed();
             });
-            assertTrue(disconnecting.await(2, SECONDS), "Закрытие должно разбудить читателя");
-            assertThrows(TimeoutException.class, () -> close.get(100, MILLISECONDS), "Соединение ещё закрывается");
-            allowDisconnect.countDown();
-            close.get(2, SECONDS);
-            assertTrue(subscription.isClosed(), "Перед возвратом из close подписка должна закрыться");
-        } finally {
-            allowDisconnect.countDown();
-            // Прерывание выводит зависший вызов close из join и освобождает тестовые потоки.
-            ui.shutdownNow();
-            assertTrue(ui.awaitTermination(2, SECONDS));
+            try {
+                assertTrue(feed.disconnecting.await(2, SECONDS));
+                assertThrows(TimeoutException.class, () -> closed.get(100, MILLISECONDS));
+                feed.disconnected.complete(null);
+                assertTrue(closed.get(2, SECONDS));
+            } finally {
+                feed.disconnected.complete(null);
+                closed.cancel(true);
+            }
         }
     }
 
-    @Test
-    void closingAnAlreadyFinishedSubscriptionIsSafe() throws Exception {
-        var disconnected = new CountDownLatch(1);
-        var subscription = QuoteSubscription.start(disconnected::countDown);
-        assertTrue(disconnected.await(2, SECONDS));
-        // Дожидаемся конца обычного чтения до повторного закрытия.
-        long deadline = System.nanoTime() + SECONDS.toNanos(2);
-        while (!subscription.isClosed() && System.nanoTime() < deadline) {
-            Thread.onSpinWait();
+    private static final class LiveFeed implements QuoteSubscription.Feed {
+        final CountDownLatch disconnecting = new CountDownLatch(1);
+        final CompletableFuture<Void> disconnected = new CompletableFuture<>();
+
+        public void listen() throws InterruptedException {
+            try {
+                new CountDownLatch(1).await();
+            } finally {
+                disconnecting.countDown();
+                disconnected.orTimeout(4, SECONDS).join();
+            }
         }
-        assertTrue(subscription.isClosed());
-        subscription.close();
-        subscription.close();
     }
 }

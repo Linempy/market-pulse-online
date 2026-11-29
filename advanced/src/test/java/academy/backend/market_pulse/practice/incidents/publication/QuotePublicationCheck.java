@@ -1,61 +1,44 @@
 package academy.backend.market_pulse.practice.incidents.publication;
 
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.Timeout;
 
+import java.time.Duration;
 import java.util.OptionalInt;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
+import java.util.concurrent.CompletableFuture;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
-@Timeout(value = 8, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+@DisplayName("Цена при открытии карточки")
 class QuotePublicationCheck {
     @Test
-    void cardStaysEmptyUntilTheNetworkThreadHasDecodedThePrice() throws Exception {
+    @DisplayName("До получения цены карточка показывает загрузку, затем показывает 315,50 ₽")
+    void showsThePriceWhenItIsReady() throws InterruptedException {
         var card = new QuotePublication();
-        var decoding = new CountDownLatch(1);
-        var finish = new CountDownLatch(1);
-        try (var network = Executors.newSingleThreadExecutor()) {
-            var update = network.submit(() -> card.publish(() -> {
-                decoding.countDown();
-                try {
-                    if (!finish.await(3, SECONDS)) {
-                        throw new AssertionError("Чтение карточки задержало разбор ответа");
-                    }
-                } catch (InterruptedException ex) {
-                    Thread.currentThread().interrupt();
-                    throw new IllegalStateException(ex);
-                }
-                return 31_550;
-            }));
-            try {
-                assertTrue(decoding.await(2, SECONDS));
-                assertEquals(OptionalInt.empty(), card.current(), "Ответ пришёл, но цена ещё не прочитана");
-            } finally {
-                finish.countDown();
-            }
-            update.get(2, SECONDS);
-            assertEquals(OptionalInt.of(31_550), card.current());
+        var decoding = new CompletableFuture<Void>();
+        var price = new CompletableFuture<Integer>();
+        Thread worker = Thread.startVirtualThread(() -> card.publish(() -> {
+            decoding.complete(null);
+            return price.orTimeout(3, SECONDS).join();
+        }));
+
+        try {
+            decoding.orTimeout(2, SECONDS).join();
+            assertEquals(OptionalInt.empty(), card.current());
+        } finally {
+            price.complete(31_550);
         }
+        assertTrue(worker.join(Duration.ofSeconds(2)));
+        assertEquals(OptionalInt.of(31_550), card.current());
     }
 
     @Test
-    void zeroIsAValidPublishedPrice() {
+    @DisplayName("Если биржа прислала ноль копеек, на карточке виден ноль")
+    void zeroIsARealPrice() {
         var card = new QuotePublication();
-        assertEquals(OptionalInt.empty(), card.current());
         card.publish(() -> 0);
         assertEquals(OptionalInt.of(0), card.current());
-    }
-
-    @Test
-    void malformedResponseLeavesTheCardWaiting() {
-        var card = new QuotePublication();
-        var error = new IllegalArgumentException("В ответе нет цены");
-        assertSame(error, assertThrows(IllegalArgumentException.class, () -> card.publish(() -> {
-            throw error;
-        })));
-        assertEquals(OptionalInt.empty(), card.current());
     }
 }

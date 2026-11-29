@@ -6,7 +6,6 @@ import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Котировки открытых карточек. Таймер и кнопка «Обновить» используют один кэш. */
 final class QuoteCache {
     record Quote(String ticker, long revision, BigDecimal price) {}
 

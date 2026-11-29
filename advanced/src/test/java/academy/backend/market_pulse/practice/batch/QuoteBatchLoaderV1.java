@@ -3,23 +3,25 @@ package academy.backend.market_pulse.practice.batch;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Map;
 import java.util.function.Supplier;
 
 import academy.backend.market_pulse.practice.batch.WatchlistClient.Price;
 import academy.backend.market_pulse.practice.batch.WatchlistClient.Source;
 import academy.backend.market_pulse.practice.batch.WatchlistClient.Unavailable;
 
-/** Последовательная версия, с которой сравниваем экран после доработки. */
 final class QuoteBatchLoaderV1 {
+    private final Map<String, List<String>> watchlists;
     private final WatchlistClient client;
 
-    QuoteBatchLoaderV1(WatchlistClient client) {
+    QuoteBatchLoaderV1(Map<String, List<String>> watchlists, WatchlistClient client) {
+        this.watchlists = watchlists;
         this.client = client;
     }
 
     List<QuoteCard> load(String userId) {
         var cards = new ArrayList<QuoteCard>();
-        for (String ticker : client.getWatchlist(userId)) {
+        for (String ticker : watchlists.getOrDefault(userId, List.of())) {
             var name = available(() -> client.getInstrumentName(ticker));
             var prices = new ArrayList<Price>();
             for (Source source : Source.values()) {

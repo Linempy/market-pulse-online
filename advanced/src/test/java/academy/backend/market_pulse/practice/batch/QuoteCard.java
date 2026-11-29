@@ -10,7 +10,6 @@ import academy.backend.market_pulse.practice.batch.WatchlistClient.Price;
 record QuoteCard(String ticker, Optional<String> name, Optional<PriceStats> prices) {
     record PriceStats(BigDecimal min, BigDecimal max, Price latest, BigDecimal median, int sourceCount) {}
 
-    /** Передавайте только успешные ответы. В список входят и совпадающие по сумме цены. */
     static Optional<PriceStats> summarize(List<Price> observations) {
         if (observations.isEmpty()) {
             return Optional.empty();
