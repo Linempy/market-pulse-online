@@ -38,7 +38,7 @@ final class QuoteSubscription {
         }
     }
 
-    synchronized private void markClosed() {
+    private synchronized void markClosed() {
         closed = true;
     }
 }
